@@ -65,27 +65,25 @@
   /* 四構面負荷比較：日均標準落差、廠內負荷占比、公司同職務貢獻、同證照量能 */
   const STD = { SA: 11.5, CA: 23 };
   function loadOf(p, D) {
-    const rn = RN(p.role), ms = D.months;
-    const ls = (S.model.loadShare || []).filter((r) => r.roleName === rn && ms.indexOf(r.month) >= 0);
-    const mine = ls.filter((r) => r.name === p.name && nn(r.work));
-    const work = Engine.sum(mine.map((r) => r.work));
-    const main = mine.filter((r) => r.tag === '主廠');
-    const plantShare = main.length ? Engine.sum(main.map((r) => r.work)) / Engine.sum(main.map((r) => r.plantTotal || 0)) : null;
-    // 公司同職務總量：每月×廠 只取一次廠內同業務個人量合計（含歷史人員，全期工作量不因現職名單縮小）
-    const seen = {}; let coTotal = 0; ls.forEach((r) => { const k = r.month + '|' + r.plant; if (!seen[k] && nn(r.plantTotal)) { seen[k] = 1; coTotal += r.plantTotal; } });
-    const daily = p.excel ? p.excel.dailyBase : null;
-    const peers = PX.current(D.people[p.role]).filter((q) => q.license && q.license === p.license && q.excel && nn(q.excel.dailyBase));
-    const licAvg = peers.length > 1 ? mean(peers.map((q) => q.excel.dailyBase)) : null;
-    return { months: new Set(mine.map((r) => r.month)).size, work, std: STD[p.role], daily, dailyGap: nn(daily) ? daily - STD[p.role] : null, dailyRatio: nn(daily) ? daily / STD[p.role] : null,
-      plantShare: nn(plantShare) && isFinite(plantShare) ? plantShare : null, mainPlants: Array.from(new Set(main.map((r) => r.plant))).join('、'), support: mine.filter((r) => r.tag !== '主廠').length,
-      coShare: coTotal && mine.length ? work / coTotal : null, coTotal, licAvg, licN: peers.length, licRatio: nn(daily) && nn(licAvg) && licAvg ? daily / licAvg : null };
+    // 2026年11月版：改讀「廠內負荷分擔」新欄位（個人整體日均跨廠合計、工作天數每月只計一次；專職標準只比較專職月份）
+    const L = root.LOADJ.personLoad(p, D);
+    const main = L.plants.slice().sort((a, b) => b.work - a.work)[0];
+    const peers = PX.current(D.people[p.role]).filter((q) => q.license && q.license === p.license && q.name !== p.name);
+    const pd = peers.map((q) => root.LOADJ.personLoad(q, D).daily).filter(nn);
+    const licAvg = pd.length ? mean(pd.concat(nn(L.daily) ? [L.daily] : [])) : null;
+    return { months: L.months.length, work: L.work, std: L.std, daily: L.daily, proDaily: L.proDaily, proMonths: L.proMonths, dailyGap: L.gap, dailyRatio: L.rate,
+      plantShare: main ? main.share : null, mainPlants: main ? main.plant : '', support: L.plants.filter((o) => /跨廠/.test(o.attrAll)).length,
+      coShare: L.coShare, coTotal: L.coTotal, licAvg, licN: pd.length + 1, licRatio: nn(L.daily) && nn(licAvg) && licAvg ? L.daily / licAvg : null };
   }
   root.LOADX = { loadOf, STD };
 
   function loadTab(el, D, role, cur) {
+    el.innerHTML = '<div id="lpS"></div><div class="section-title">現職個人負荷比較</div><div id="lpP"></div>';
+    root.LOADJ.renderPlantSummary(el.querySelector('#lpS'), D, role);
+    el = el.querySelector('#lpP');
     const rows = cur.map((p) => Object.assign({ p, plant: p.plant, name: p.name, license: p.license }, loadOf(p, D)));
     const u = role === 'SA' ? '台' : '張';
-    el.innerHTML = '<div class="guide"><b>四構面</b><span>① 日均標準落差：公司基準日均量 − 標準（' + (role === 'SA' ? '服專 11.5 台／日' : '出納 23 張／日') + '）</span><span>② 廠內負荷占比：主廠月份 本人承接量 ÷ 廠內同業務個人量合計</span><span>③ 公司同職務貢獻：本人承接量 ÷ 全公司同職務承接量（含歷史人員）</span><span>④ 同證照量能：本人日均 ÷ 同證照現職平均（同證照僅 1 人不比較）</span></div>' +
+    el.innerHTML = '<div class="guide"><b>四構面</b><span>① 日標準差異：專職月份之個人整體公司基準日均 − 標準（' + (role === 'SA' ? '服專 11.5 台／日' : '出納 23 張／日') + '）；主管／其他職務月份不比較</span><span>② 主要服務廠占比：本人在承接量最大廠的承接量 ÷ 該廠同業務所有承接者合計</span><span>③ 公司同職務貢獻：本人承接量 ÷ 全公司同業務全體承接量（含主管、支援、已離職者）</span><span>④ 同證照量能：本人整體日均 ÷ 同證照現職平均</span></div>' +
       '<div class="kpis">' + kpi({ noPrev: true, companyFmt: F.int, label: '達日均標準人數', value: rows.filter((r) => nn(r.dailyGap) && r.dailyGap >= 0).length, cur: rows.filter((r) => nn(r.dailyGap)).length, curFmt: F.int, curLabel: '有日均資料', light: 'blue' }) +
       kpi({ noPrev: true, companyFmt: F.int, label: '平均日均量', value: mean(rows.map((r) => r.daily)), fmt: F.d2, cur: STD[role], curFmt: F.d1, curLabel: '標準', light: 'blue' }) +
       kpi({ noPrev: true, companyFmt: F.int, label: '有跨廠支援人數', value: rows.filter((r) => r.support > 0).length, light: 'blue' }) + '</div>' +
@@ -100,10 +98,10 @@
       dataZoom: b.length > 25 ? [{ type: 'slider', yAxisIndex: 0, right: 0, width: 12, start: 50, end: 100 }] : undefined,
       series: [{ type: 'bar', barMaxWidth: 12, data: b.map((r) => +r.coShare.toFixed(4)), itemStyle: { color: C.navy2 }, label: { show: true, position: 'right', fontSize: 9, formatter: (x) => (x.value * 100).toFixed(2) + '%' } }] });
     const t = table(el.querySelector('#l3'), { columns: [{ key: 'plant', label: '廠別', group: '人員' }, { key: 'name', label: '姓名', sticky: true, html: (r) => UI.nameLink(r.p), group: '人員' }, { key: 'license', label: '證照', group: '人員' },
-      { key: 'daily', label: '日均量', num: true, fmt: F.d2, group: '① 日均標準落差' }, { key: 'dailyGap', label: '與標準差', num: true, fmt: F.signed1, cls: (r, v) => nn(v) ? (v >= 0 ? 'cell-good' : 'cell-bad') : '', group: '① 日均標準落差' }, { key: 'dailyRatio', label: '標準達成', num: true, fmt: F.pct0, group: '① 日均標準落差' },
-      { key: 'mainPlants', label: '主廠', group: '② 廠內負荷占比' }, { key: 'plantShare', label: '廠內占比', num: true, fmt: F.pct2, group: '② 廠內負荷占比' }, { key: 'support', label: '跨廠支援筆數', num: true, fmt: F.int, group: '② 廠內負荷占比' },
-      { key: 'work', label: '承接量(' + u + ')', num: true, fmt: F.int, group: '③ 公司同職務貢獻' }, { key: 'coShare', label: '占公司同職務', num: true, fmt: F.pct2, group: '③ 公司同職務貢獻' },
-      { key: 'licAvg', label: '同證照平均日均', num: true, fmt: F.d2, group: '④ 同證照量能' }, { key: 'licN', label: '同證照人數', num: true, fmt: F.int, group: '④ 同證照量能' }, { key: 'licRatio', label: '本人÷同證照', num: true, fmt: F.pct0, group: '④ 同證照量能' },
+      { key: 'daily', label: '個人整體日均', num: true, fmt: F.d2, group: '① 日均標準落差' }, { key: 'proMonths', label: '專職月數', num: true, fmt: F.int, group: '① 日均標準落差' }, { key: 'dailyGap', label: '日標準差異', num: true, fmt: (v) => nn(v) ? (v > 0 ? '+' : '') + v.toFixed(2) : '—', cls: (r, v) => nn(v) ? (v >= 0 ? 'cell-good' : 'cell-bad') : '', group: '① 日均標準落差' }, { key: 'dailyRatio', label: '標準達成率', num: true, fmt: F.pct, group: '① 日均標準落差' },
+      { key: 'mainPlants', label: '主要服務廠', group: '② 廠內負荷占比' }, { key: 'plantShare', label: '廠內占比', num: true, fmt: F.pct, group: '② 廠內負荷占比' }, { key: 'support', label: '跨廠支援廠數', num: true, fmt: F.int, group: '② 廠內負荷占比' },
+      { key: 'work', label: '承接量(' + u + ')', num: true, fmt: F.int, group: '③ 公司同職務貢獻' }, { key: 'coShare', label: '占公司同職務', num: true, fmt: F.pct, group: '③ 公司同職務貢獻' },
+      { key: 'licAvg', label: '同證照平均日均', num: true, fmt: F.d2, group: '④ 同證照量能' }, { key: 'licN', label: '同證照人數', num: true, fmt: F.int, group: '④ 同證照量能' }, { key: 'licRatio', label: '本人÷同證照', num: true, fmt: F.pct, group: '④ 同證照量能' },
       { key: 'months', label: '資料月數', num: true, fmt: F.int, group: '資料涵蓋' }], rows, sortKey: 'daily', onRow: (r) => root.App.openPerson(r.p.id), groupOf: (c) => c.group });
     UI.bindExport(el, 'l3', RN(role) + '_負荷比較', t);
   }
@@ -113,7 +111,7 @@
     const role = S.role === 'all' ? st.role : S.role;
     const W = S.cfg.weights[role];
     const cur = PX.current(D.people[role]);
-    const tabs = UI.seg('stab', [['solicit', '① 招攬分析'], ['csi', '② CSI雙提醒'], ['cross', '③ 招攬 × CSI'], ['load', '④ 負荷比較']], st.tab);
+    const tabs = UI.seg('stab', [['solicit', '① 招攬分析'], ['csi', '② CSI雙提醒'], ['cross', '③ 招攬 × CSI'], ['load', '④ 廠內承接與負荷']], st.tab);
     const roleSeg = S.role === 'all' ? UI.seg('srole', [['SA', '服專'], ['CA', '出納']], role) : '';
     el.innerHTML = '<div class="page-head"><div><h1>招攬・CSI・負荷｜' + RN(role) + '</h1><p>期間 ' + Store.monthLabel(Store.allMonths()) + '（招攬至 9 月、考核／CSI 至 8 月）；招攬占綜合戰力 ' + Math.round((W.solicit || 0) * 100) + '%</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + roleSeg + tabs + '</div></div><div id="sbody"></div>';
     UI.bindSeg(el, 'stab', (v) => { st.tab = v; root.App.render(); });

@@ -239,7 +239,14 @@
     },
     '廠內負荷分擔': {
       optional: true, headerKey: '月份', required: ['月份', '姓名'],
-      cols: { '月份': 'month', '實際服務廠': 'plant', '服務業務': 'roleName', '姓名': 'name', '現職／人員狀態': 'position', '承接工作量': 'work', '廠內同業務個人量': 'plantTotal', '負荷分擔比例': 'share', '支援標示': 'tag', '歸屬說明': 'note' }
+      cols: { '月份': 'month', '實際服務廠': 'plant', '服務業務': 'roleName', '姓名': 'name', '承接工作量': 'work', '廠內同業務個人量': 'plantTotal', '負荷分擔比例': 'share', '支援標示': 'tag', '歸屬說明': 'note' }
+    },
+    '廠內負荷摘要': {
+      optional: true, headerKey: '期間', required: ['期間', '實際服務廠', '服務業務'],
+      cols: { '期間': 'period', '實際服務廠': 'plant', '服務業務': 'roleName', '全體承接工作量': 'total', '全廠去重量': 'dedup', '承接合計－全廠去重量': 'diff',
+        '實際承接人數／人月': 'nAll', '專職承接人數／人月': 'nPro', '主管承接人數／人月': 'nMgr', '其他職務人數／人月': 'nOther', '待核職務人數／人月': 'nPend',
+        '專職承接量': 'wPro', '主管承接量': 'wMgr', '其他職務承接量': 'wOther', '待核職務承接量': 'wPend', '專職占比': 'sPro', '主管占比': 'sMgr', '其他職務占比': 'sOther', '待核職務占比': 'sPend',
+        '跨廠支援量': 'cross', '跨廠支援占比': 'crossShare', '資料狀態': 'status', '公司基準工作天數': 'baseDays', '廠工作天數': 'plantDays', '有效月份': 'validMonths' }
     },
     '資料檢核': {
       headerKey: '層級', required: ['層級', '檢核項目', '發現', '本次處理'],
@@ -278,6 +285,17 @@
     SA: ['revenue', 'cars', 'app', 'a1', 'a2', 'bodyPaint', 'csi', 'csiFirst', 'esSelf', 'esRedesignate', 'ngFee', 'ngTime', 'keyUnlock'],
     CA: ['orders', 'esign', 'card', 'csi', 'csiFirst', 'esSelf', 'plantCsiSample', 'ngFee', 'keyUnlock']
   };
+
+  /* 2026年11月版（負荷分擔修正版）欄名 */
+  const addAlias = (sheet, o) => { FIELD_ALIASES[sheet] = Object.assign(FIELD_ALIASES[sheet] || {}, o); };
+  addAlias('服專總覽', { 'CSI均值差(8–10比5–7月)': 'trendCsi' });
+  addAlias('出納總覽', { 'CSI均值差(8–10比5–7月)': 'trendCsi', '1–9月結帳量波動度（CV）': 'volatility' });
+  addAlias('出納月度明細', { '電子簽名數（9–11月）': 'esignCount', '簽名對象數（9–11月）': 'esignBase' });
+  addAlias('服務廠量能', { '現行服專個人歷史月均接車': 'saAvgCars', '現行出納個人歷史月均結帳': 'caAvgOrders', '現行編制提醒（對照承接分擔）': 'note',
+    '現行服專歷史基準負荷（參考）': 'saBaseLoad', '現行出納歷史基準負荷（參考）': 'caBaseLoad', '服專承接資料有效月份': 'saLoadMonths', '出納承接資料有效月份': 'caLoadMonths' });
+  addAlias('廠內負荷分擔', { '原版職務／人員狀態（留存）': 'position', '現職／人員狀態': 'position', '當月職務／參考職稱': 'title', '參考職務': 'refRole', '職務依據': 'titleSrc', '承接者分類': 'cls', '支援屬性': 'supportAttr',
+    '公司基準工作天數': 'baseDays', '該廠承接量公司基準日均': 'plantDaily', '專職標準日量': 'std', '個人整體日標準差異': 'stdGap', '個人整體標準達成率': 'stdRate', '承接量有效（1／0）': 'workValid',
+    '當月名冊職務核對狀態': 'rosterStatus', '個人當月整體日均（跨廠合計）': 'personDaily' });
 
   const api = { DEFAULT_CONFIG, FIELD_MAP, FIELD_ALIASES, COMPLETENESS_FIELDS };
   root.APP_CONFIG = api;

@@ -26,6 +26,10 @@
     Object.keys(spec.cols).forEach((k) => { mapClean[clean(k)] = spec.cols[k]; });
     Object.keys(aliases).forEach((k) => { mapClean[clean(k)] = aliases[k]; });
     header.forEach((h, i) => { if (h && mapClean[h] && colIndex[mapClean[h]] === undefined) colIndex[mapClean[h]] = i; });
+    // 月份標記欄名（如「9月營收目標」→「11月營收目標」、「1–9月累積…」→「1–11月累積…」）：以月份不拘方式比對，避免每月改欄名就失效
+    const mnorm = (s) => s.replace(/\d{1,2}(?=月)/g, '#');
+    const mapNorm = {}; Object.keys(mapClean).forEach((k) => { const n = mnorm(k); if (n !== k && mapNorm[n] === undefined) mapNorm[n] = mapClean[k]; });
+    header.forEach((h, i) => { if (!h || mapClean[h]) return; const k = mapNorm[mnorm(h)]; if (k && colIndex[k] === undefined) { colIndex[k] = i; mapClean[h] = k; } });
     // 必要欄位
     spec.required.forEach((req) => {
       if (colIndex[mapClean[clean(req)]] === undefined) report.errors.push({ sheet: sheetName, msg: '缺少必要欄位「' + req + '」' });
@@ -149,6 +153,9 @@
     const monthlyPower = parseTable(XLSX, wb, '月度戰力', M['月度戰力'], report);
     const loadShare = parseTable(XLSX, wb, '廠內負荷分擔', M['廠內負荷分擔'], report);
     loadShare.forEach((r) => { r.month = normMonth(r.month); });
+    // 廠內負荷摘要：期間＝單月（2026/MM）或累積列（如「1–11月累積」）
+    const loadSummary = parseTable(XLSX, wb, '廠內負荷摘要', M['廠內負荷摘要'], report).filter((r) => r.plant && r.roleName);
+    loadSummary.forEach((r) => { const m = /^\d{4}\D\d{1,2}$/.test(String(r.period).trim()) || typeof r.period === 'number' ? normMonth(r.period) : null; r.month = m; r.cum = !m; r.period = m || String(r.period).trim(); });
     monthlyPower.forEach((r) => { r.month = normMonth(r.month); });
     const weights = parseWeights(XLSX, wb, report);
     const gridRef = parseGridSheet(XLSX, wb);
@@ -216,7 +223,7 @@
     const model = {
       meta: { fileName: fileName || '', importedAt: new Date().toISOString(), note: overview ? overview.note : '', months,
         version: (() => { const m = String(fileName || '').match(/(\d{4}\.\d{1,2}\.\d{1,2})版?\s*(v\d+)?/i); return m ? m[1] + (m[2] ? ' ' + m[2] : '') : ''; })(), baseDate: '9/30' },
-      saPeople, caPeople, saMonthly, caMonthly, plants, plantMonthly, checks, definitions, sources, solicit, monthlyPower, loadShare,
+      saPeople, caPeople, saMonthly, caMonthly, plants, plantMonthly, checks, definitions, sources, solicit, monthlyPower, loadShare, loadSummary,
       headers: report.headers || {}, groups: report.groups || {}, order: report.order || {}, excelWeights: weights, gridRef, overviewRef: overview ? overview.ref : {}, overviewMonthly: overview ? overview.monthly : [], plantMismatch: mismatch
     };
     return { model, report };

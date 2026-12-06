@@ -131,6 +131,7 @@
       rows, sortKey: 'util', onRow: (r) => root.App.openPerson(r.p.id)
     });
     UI.bindExport(el, 'u6', '服專稼動率', t6);
+    if (root.LOADJ) { const box = document.createElement('div'); box.innerHTML = '<div class="section-title">廠級實際承接摘要（服專）</div><div id="uLoad"></div>'; el.appendChild(box); root.LOADJ.renderPlantSummary(box.querySelector('#uLoad'), D, 'SA'); }
   };
 
   root.UTILX = { personUtil, band };

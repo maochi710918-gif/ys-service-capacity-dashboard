@@ -280,9 +280,9 @@
       { key: 'light', label: '燈號', html: (r) => r === avg ? '' : UI.dot(r.light), sortVal: (r) => ({ red: 0, yellow: 1, green: 2 })[r.light] },
       { key: 'plant', label: '服務廠', sticky: true, html: (r) => r === avg ? '<b>全公司平均</b>' : '<span class="name-link" data-plant="' + esc(r.plant) + '">' + esc(r.plant) + '</span>' },
       col('saCount', '現行服專人數', F.int, 'SA'), col('caCount', '現行出納人數', F.int, 'CA'),
-      col('saAvgCars', '服專月均接車台數', F.int, 'SA'), col('capacityRate', '廠別量能達成', F.pct2, 'SA'), col('saAvgRevenue', '服專月均業績', F.money, 'SA'), col('saPerCar', '服專單車產值', F.money, 'SA'),
+      col('saAvgCars', '現行服專個人歷史月均接車', F.d1, 'SA'), col('capacityRate', '廠別量能達成', F.pct2, 'SA'), col('saAvgRevenue', '服專月均業績', F.money, 'SA'), col('saPerCar', '服專單車產值', F.money, 'SA'),
       col('app', 'APP預約指定率', F.pct2, 'SA'), col('saCsi', '服專CSI', F.csi, 'SA'), col('saPower', '服專平均綜合戰力', F.score, 'SA'),
-      col('caAvgOrders', '出納月均結帳工單', F.int, 'CA'), col('esign', '電子簽名率', F.pct, 'CA'), col('caCsi', '出納CSI', F.csi, 'CA'), col('caPower', '出納平均綜合戰力', F.score, 'CA'),
+      col('caAvgOrders', '現行出納個人歷史月均結帳', F.d1, 'CA'), col('esign', '電子簽名率', F.pct, 'CA'), col('caCsi', '出納CSI', F.csi, 'CA'), col('caPower', '出納平均綜合戰力', F.score, 'CA'),
       col('retRate', '廠定保保留率', F.pct2, 'SA'), col('revRate', '9月廠營收達成率', F.pct2),
  col('cumRate', '累積營收配對達成率', F.pct2),
       col('high', '高戰力人數', F.int), col('coach', '輔導／落差／基礎養成', F.int, null, -1),
@@ -295,8 +295,8 @@
       card('各廠服務量能比較表', '<div id="pTbl"></div>', { tools: UI.exportBtns('pt'), flush: true }) +
       '<div id="drill"></div>' +
       '<div class="section-title">服務廠圖表</div><div class="grid g2">' +
-      (showSA ? card('服專人數 × 月均接車量', '<div class="chart" id="c1"></div>') : '') +
-      (showCA ? card('出納人數 × 月均結帳量', '<div class="chart" id="c2"></div>') : '') +
+      (showSA ? card('現行服專人數 × 個人歷史月均接車', '<div class="chart" id="c1"></div>') : '') +
+      (showCA ? card('現行出納人數 × 個人歷史月均結帳', '<div class="chart" id="c2"></div>') : '') +
       (showSA ? card('各廠服專平均戰力', '<div class="chart" id="c3"></div>', { sub: '虛線＝全公司平均' }) : '') +
       (showCA ? card('各廠出納平均戰力', '<div class="chart" id="c4"></div>', { sub: '虛線＝全公司平均' }) : '') +
       (showSA ? card('單車產值 × 服專CSI 四象限', '<div class="chart" id="c5"></div>', { sub: '十字線＝全公司平均' }) : '') +
@@ -407,7 +407,8 @@
         card('量能PR × 服務品質PR', '<div class="chart" id="q1"></div>', { sub: '點大小＝綜合戰力；右上＝量質兼具' }) +
         card('綜合戰力分布', '<div class="chart" id="q2"></div>', { sub: '依證照級別' }) + '</div>' +
         '<div class="section-title">' + roleName(role) + '明細表</div>' +
-        card(roleName(role) + '明細（總覽現職名單 ' + list.length + ' 人，現行 ' + cur.length + ' 人）', '<div class="grp-chips" id="grpChips"></div><div id="rt"></div>', { tools: UI.exportBtns('rt'), flush: true, sub: '依最新總覽保留名單；歷史人員實績仍計入月度與全期統計' });
+        card(roleName(role) + '明細（總覽現職名單 ' + list.length + ' 人，現行 ' + cur.length + ' 人）', '<div class="grp-chips" id="grpChips"></div><div id="rt"></div>', { tools: UI.exportBtns('rt'), flush: true, sub: '依最新總覽保留名單；歷史人員實績仍計入月度與全期統計' }) +
+        '<div class="section-title">廠內實際承接分擔</div><div id="shareBox"></div>';
       const G = groupsOf(role);
       const GK = 'ys_dash_groups_' + role;
       let on; try { on = JSON.parse(localStorage.getItem(GK) || 'null'); } catch (e) { on = null; }
@@ -429,6 +430,7 @@
       const t = { columns: null, exportRows: () => tt.exportRows() };
       Object.defineProperty(t, 'columns', { get: () => tt.columns });
       UI.bindExport(el, 'rt', roleName(role) + '明細', t);
+      if (root.LOADJ) root.LOADJ.renderPlantShare(el.querySelector('#shareBox'), D, role);
       const pts = cur.filter((p) => nn(p.prVolume) && nn(p.prService));
       chart(el.querySelector('#q1'), {
         tooltip: { trigger: 'item', formatter: (p) => p.data.p.plant + '｜' + p.data.p.name + '<br>量能PR ' + F.pr(p.data.p.prVolume) + '｜服務品質PR ' + F.pr(p.data.p.prService) + '<br>綜合戰力 ' + F.score(p.data.p.power) },

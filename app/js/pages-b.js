@@ -85,7 +85,7 @@
       '</div>' +
       '<div class="section-title">績效資訊</div>' + card('個人 vs 所屬廠／全公司／同證照／同年資 平均', '<div id="perf"></div>', { flush: true, tools: UI.exportBtns('pf') }) +
       card('招攬執行明細（占綜合戰力 ' + Math.round((S.cfg.weights[role].solicit || 0) * 100) + '%）', '<div id="solT"></div>', { flush: true, tools: UI.exportBtns('solT'), sub: role === 'SA' ? '7 項單項PR各占 1/7' : '裕信、裕日每100張結帳工單本數PR各占 50%（本數與工單分母同涵蓋月份）' }) +
-      card('四構面負荷比較', '<div id="loadT"></div>', { flush: true, sub: '標準：' + (role === 'SA' ? '服專 11.5 台／日' : '出納 23 張／日') + '；承接量含跨廠支援' }) +
+      card('各實際服務廠承接與負荷', '<div id="loadT"></div>', { flush: true, sub: '分廠日均只描述該廠分擔；專職標準（' + (role === 'SA' ? '服專 11.5 台／日' : '出納 23 張／日') + '）採個人整體日均，跨廠工作天數每月只計一次；職稱依當月名冊' }) +
       powerDetail(p, D) +
       csiCard(p, D) + (root.retentionCard ? root.retentionCard(p) : '') +
       '<div class="section-title">視覺分析</div><div class="grid g2">' +
@@ -115,15 +115,7 @@
         { key: 'dimPR', label: '招攬構面PR', num: true, fmt: F.pr }, { key: 'weighted', label: '加權得分', num: true, fmt: F.score }, { key: 'months', label: '資料月數', num: true, html: (r) => nn(r.months) ? r.months + ' 個月' : '—' }] });
       UI.bindExport(el, 'solT', p.name + '_招攬明細', stt);
     }
-    if (root.LOADX) {
-      const L = root.LOADX.loadOf(p, D), u = role === 'SA' ? '台' : '張';
-      el.querySelector('#loadT').innerHTML = '<div class="kv" style="padding:12px 14px;grid-template-columns:150px 1fr">' +
-        '<span>① 日均標準落差</span><span>' + F.d2(L.daily) + ' ' + u + '／日（標準 ' + L.std + '；' + F.signed1(L.dailyGap) + '，達成 ' + F.pct0(L.dailyRatio) + '）</span>' +
-        '<span>② 廠內負荷占比</span><span>' + F.pct2(L.plantShare) + (L.mainPlants ? '（主廠 ' + esc(L.mainPlants) + '；跨廠支援 ' + L.support + ' 筆）' : '') + '</span>' +
-        '<span>③ 公司同職務貢獻</span><span>' + F.pct2(L.coShare) + '（承接 ' + F.int(L.work) + ' ／ 公司 ' + F.int(L.coTotal) + ' ' + u + '）</span>' +
-        '<span>④ 同證照量能</span><span>' + (nn(L.licRatio) ? F.pct0(L.licRatio) + '（同證照 ' + L.licN + ' 人平均 ' + F.d2(L.licAvg) + '）' : '同證照不足 2 人，不比較') + '</span>' +
-        '<span>資料月數</span><span>' + L.months + ' 個月</span></div>';
-    }
+    if (root.LOADJ) root.LOADJ.renderPerson(el.querySelector('#loadT'), p, D);
 
     const dimAvg = (l, key) => mean(l.map((x) => x[key]));
     chart(el.querySelector('#r1'), {
